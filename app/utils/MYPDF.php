@@ -31,7 +31,7 @@ class MYPDF extends \TCPDF
         if ($datosSistema['logo'] != '') {
             $image_file2 = __DIR__ . '/../../public/images/'.$datosSistema['logo'];
         }else {
-            $image_file2 = __DIR__ . '/../../public/img/logo_completo.png';
+            $image_file2 = __DIR__ . '/../../public/img/logo.jpg.png';
         }
         
         $this->Image($image_file2, 160, 10, 35, 15, 'PNG', '', 'T', false, 300, '', false, false, 0, false, false, false);

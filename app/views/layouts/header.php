@@ -30,6 +30,55 @@ endif;
   <!-- Si usas Responsive de DataTables, descomenta estas dos líneas -->
   <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap4.min.css">
 
+  <style>
+    #page-topbar .navbar-header {
+      min-height: 90px;
+      height: auto;
+    }
+
+    #page-topbar .site-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      line-height: 1.2;
+      padding-right: 12px;
+    }
+
+    #page-topbar .site-brand i {
+      display: block;
+      line-height: 0;
+      font-style: normal;
+    }
+
+    #page-topbar .site-brand img {
+      display: block;
+      width: 180px;
+      max-width: 32vw;
+      height: auto;
+    }
+
+    #page-topbar .site-brand span {
+      display: inline-block;
+      font-size: 26px;
+      line-height: 1.2;
+    }
+
+    @media (max-width: 575.98px) {
+      #page-topbar .site-brand {
+        gap: 8px;
+        padding-right: 6px;
+      }
+
+      #page-topbar .site-brand img {
+        width: 130px;
+        max-width: 38vw;
+      }
+
+      #page-topbar .site-brand span {
+        font-size: 18px;
+      }
+    }
+  </style>
 
   <?php
   if (isset($_SESSION['favicon']) && $_SESSION['favicon'] != '') {
@@ -48,8 +97,8 @@ endif;
       <header id="page-topbar">
         <div class="navbar-header">
           <div class="navbar-brand-box d-flex align-items-left">
-            <a href="<?= BASE_URL . '/' . $_SESSION['modulo_vista']; ?>" class="logo">
-              <i class="mdi"><img src="<?= BASE_URL ?>/img/logo_rez.png" alt="Logo REZ" style="width: 100px; height: auto; vertical-align: middle;"></i>
+            <a href="<?= BASE_URL . '/' . $_SESSION['modulo_vista']; ?>" class="logo site-brand">
+              <i class="mdi"><img src="<?= BASE_URL ?>/img/logo.jpg.png" alt="Logo Prehistoric Boy"></i>
               <span>VENTAS</span>
             </a>
             <button type="button" class="btn btn-sm mr-2 font-size-16 d-lg-none header-item waves-effect waves-light"
@@ -92,15 +141,8 @@ endif;
       <header id="page-topbar">
         <div class="navbar-header">
           <div class="navbar-brand-box d-flex align-items-left">
-            <a href="<?= BASE_URL . '/tienda'; ?>" class="logo">
-              <?php
-              if (isset($_SESSION['logo']) && $_SESSION['logo'] != '') {
-                $ruta_logo = BASE_URL . '/images/' . $_SESSION['logo'];
-              } else {
-                $ruta_logo = BASE_URL . '/img/logo_completo.png';
-              }
-              ?>
-              <i class="mdi"><img src="<?= $ruta_logo ?>" alt="" width="100px" height="30px"></i>
+            <a href="<?= BASE_URL . '/tienda'; ?>" class="logo site-brand">
+              <i class="mdi"><img src="<?= BASE_URL ?>/img/logo.jpg.png" alt="Logo Prehistoric Boy"></i>
             </a>
               <!-- Botón para colapsar el menú en pantallas pequeñas -->
           </div>

@@ -50,7 +50,7 @@
           if ($datosSistema['logo'] != '') {
             $ruta_logo = BASE_URL . '/images/' . $datosSistema['logo'];
           } else {
-            $ruta_logo = BASE_URL . '/img/logo_completo.png';
+            $ruta_logo = BASE_URL . '/img/logo.jpg.png';
           }
           ?>
           <img src="<?= $ruta_logo ?>" alt="Logo SIGI" class="logo">

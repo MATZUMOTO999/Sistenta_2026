@@ -31,10 +31,11 @@
         }
 
         .logo {
-            width: 230px;
+            width: 360px;
             max-width: 100%;
             height: auto;
-            margin-bottom: 10px;
+            display: block;
+            margin: 0 auto 12px;
         }
     </style>
 </head>
@@ -48,7 +49,7 @@
         <div class="col-md-6 col-lg-6">
             <div class="card p-4">
                 <div class="text-center">
-                    <img src="<?= BASE_URL ?>/img/logo_rez.png" alt="Logo REZ" class="logo">
+                    <img src="<?= BASE_URL ?>/img/logo.jpg.png" alt="Logo" class="logo">
                     <h4 class="mb-2">SISVENTAS</h4>
                     <p class="text-muted mb-4">Sistema de Ventas</p>
                 </div>

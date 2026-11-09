@@ -5,7 +5,7 @@ $logoMineduPath = (__DIR__ . '/../../../../public/img/logo_minedu.jpeg');
 if ($datosSistema['logo'] != '') {
     $logoPath = __DIR__ . '/../../../../public/images/' . $datosSistema['logo'];
 } else {
-    $logoPath = __DIR__ . '/../../../../public/img/logo_completo.png';
+    $logoPath = __DIR__ . '/../../../../public/img/logo.jpg.png';
 }
 $pdf->Image($logoMineduPath, 15, 10, 30, 8); // (x, y, width en mm)
 $pdf->Image($logoPath, 165, 10, 30, 10); // (x, y, width en mm)

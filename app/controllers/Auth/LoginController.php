@@ -126,7 +126,7 @@ class LoginController extends Controller
             if ($cfg['logo'] != '') {
                 $ruta_logo = BASE_URL . '/images/' . $cfg['logo'];
             } else {
-                $ruta_logo = BASE_URL . '/img/logo_completo.png';
+                $ruta_logo = BASE_URL . '/img/logo.jpg.png';
             }
             $html = $this->objDatosSistema->sigi_email_template([
                 'brand'     => 'SIGI ' . $cfg['nombre_corto'],
@@ -187,7 +187,7 @@ class LoginController extends Controller
         if ($cfg['logo'] != '') {
             $ruta_logo = BASE_URL . '/images/' . $cfg['logo'];
         } else {
-            $ruta_logo = BASE_URL . '/img/logo_completo.png';
+            $ruta_logo = BASE_URL . '/img/logo.jpg.png';
         }
         $html = $this->objDatosSistema->sigi_email_template([
             'brand'     => 'SIGI ' . $cfg['nombre_corto'],
