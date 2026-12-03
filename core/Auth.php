@@ -34,6 +34,27 @@ class Auth
         return (isset($_SESSION['user_id']) && $_SESSION['user_id']) ? $_SESSION : null;
     }
 
+    public static function csrfToken(): string
+    {
+        self::start();
+        if (!isset($_SESSION['_csrf_token'])
+            || !is_string($_SESSION['_csrf_token'])
+            || strlen($_SESSION['_csrf_token']) !== 64
+        ) {
+            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['_csrf_token'];
+    }
+
+    public static function validarCsrfToken(?string $token): bool
+    {
+        self::start();
+        return is_string($token)
+            && isset($_SESSION['_csrf_token'])
+            && is_string($_SESSION['_csrf_token'])
+            && hash_equals($_SESSION['_csrf_token'], $token);
+    }
+
     public static function logout()
     {
         self::start();

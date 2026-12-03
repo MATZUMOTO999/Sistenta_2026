@@ -7,14 +7,7 @@
     <title>Login - SIGI</title>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <?php
-    /*if ($datosSistema['favicon'] != '') {
-        $ruta_favicon = BASE_URL . '/images/' . $datosSistema['favicon'];
-    } else {*/
-        $ruta_favicon = BASE_URL . '/img/favicon.ico';
-    /*}*/
-    ?>
-    <link rel="icon" type="image/x-icon" href="<?= $ruta_favicon ?>">
+    <link rel="icon" type="image/x-icon" href="<?= BASE_URL ?>/img/favicon.ico">
     <style>
         body {
 
@@ -39,12 +32,8 @@
         }
     </style>
 </head>
-<?php
-//echo password_hash('',PASSWORD_DEFAULT);
 
-?>
-
-<body style="background-color: <?= $datosSistema['color_correo'] ?>;">
+<body style="background-color: #f3f5f8;">
     <div class="container d-flex align-items-center justify-content-center login-container">
         <div class="col-md-6 col-lg-6">
             <div class="card p-4">
@@ -58,7 +47,7 @@
                 <?php endif; ?>
                 <?php if (!empty($_SESSION['flash_success'])): ?>
                     <div class="alert alert-success alert-dismissible">
-                        <?= $_SESSION['flash_success'] ?>
+                        <?= htmlspecialchars((string) $_SESSION['flash_success'], ENT_QUOTES, 'UTF-8') ?>
                         <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                             <span aria-hidden="true">&times;</span>
                         </button>
@@ -68,7 +57,7 @@
 
                 <?php if (!empty($_SESSION['flash_error'])): ?>
                     <div class="alert alert-danger alert-dismissible">
-                        <?= $_SESSION['flash_error'] ?>
+                        <?= htmlspecialchars((string) $_SESSION['flash_error'], ENT_QUOTES, 'UTF-8') ?>
                         <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                             <span aria-hidden="true">&times;</span>
                         </button>

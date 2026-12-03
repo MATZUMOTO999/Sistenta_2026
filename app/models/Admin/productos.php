@@ -32,6 +32,27 @@ class Productos extends Model
         return $preparado->fetchAll(PDO::FETCH_ASSOC); 
     }
 
+    public function buscarParaTienda(): array
+    {
+        $sql = "SELECT p.id, p.codigo_sku, p.nombre, p.descripcion, p.precio_venta,
+                       p.stock_actual, c.nombre AS categoria_nombre,
+                       COUNT(DISTINCT CASE WHEN v.estado <> 'Cancelado' THEN v.id END) AS ventas_realizadas,
+                       COALESCE(SUM(CASE WHEN v.estado <> 'Cancelado' THEN dv.cantidad ELSE 0 END), 0) AS unidades_vendidas
+                FROM {$this->table} AS p
+                INNER JOIN categorias AS c ON c.id = p.categoria_id
+                LEFT JOIN detalle_ventas AS dv ON dv.producto_id = p.id
+                LEFT JOIN ventas AS v ON v.id = dv.venta_id
+                WHERE p.activo = 1
+                  AND p.stock_actual > 0
+                  AND c.activo = 1
+                GROUP BY p.id, p.codigo_sku, p.nombre, p.descripcion,
+                         p.precio_venta, p.stock_actual, c.nombre
+                ORDER BY unidades_vendidas DESC, p.nombre ASC";
+        $statement = self::$db->prepare($sql);
+        $statement->execute();
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     // Actualiza un producto usando los campos normalizados que recibe del controlador.
     public function actualizar(array $data)
     {

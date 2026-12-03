@@ -6,7 +6,9 @@ namespace App\Controllers\Auth;
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use Core\Controller;
+use App\Utils\Mailer;
 use PDO;
+use PDOException;
 
 class LoginController extends Controller
 {
@@ -86,9 +88,10 @@ class LoginController extends Controller
 
     public function recuperar()
     {
-        $datosSistema = $this->objDatosSistema->buscar();
-        // Form para pedir correo/DNI
-        $this->view('auth/recuperar', ['datosSistema' => $datosSistema, 'pageTitle' => 'Recuperar contraseña']);
+        $this->view('auth/recuperar', [
+            'pageTitle' => 'Recuperar contraseña',
+            'csrfToken' => \Core\Auth::csrfToken()
+        ]);
     }
 
     public function resetPassword()
@@ -97,201 +100,286 @@ class LoginController extends Controller
             header('Location: ' . BASE_URL . '/login');
             exit;
         }
-        $back = $_GET['back'];
-        if ($back == '') {
-            $back = "/intranet";
-        }
-        $id_user = base64_decode($_GET['data']);
-        if (is_numeric($id_user)) {
-            $user = $this->objDocente->find($id_user);
-            if (!$user) {
-                // Para no revelar existencia del usuario, damos siempre OK
-                $_SESSION['flash_error'] = 'Error, Fallo al buscar Usuario';
-                header('Location: ' . BASE_URL . $back);
-                exit;
-            }
-            // token 24 chars (cabe en VARCHAR(30))
-            $token = bin2hex(random_bytes(12));
-            $okTok = $this->objDocente->setResetToken((int)$user['id'], $token);
-            if (!$okTok) { // si no tocó filas, algo va mal
-                $_SESSION['flash_error'] = 'No se pudo generar el token de recuperación.';
-                header('Location: ' . BASE_URL . $back);
-                exit;
-            }
-            $cfg = $this->objDatosSistema->buscar();
-            $datosIes = $this->objDatosIes->buscar();
-            $data = base64_encode($user['id']);
-            $resetUrl = BASE_URL . '/restablecer?data=' . $data . '&token=' . urlencode($token);
-            // Plantilla simple (puedes llevarla a una vista)
-            if ($cfg['logo'] != '') {
-                $ruta_logo = BASE_URL . '/images/' . $cfg['logo'];
-            } else {
-                $ruta_logo = BASE_URL . '/img/logo.jpg.png';
-            }
-            $html = $this->objDatosSistema->sigi_email_template([
-                'brand'     => 'SIGI ' . $cfg['nombre_corto'],
-                'logo'      => $ruta_logo,
-                'primary'   => htmlspecialchars($cfg['color_correo'] ?: '#062758ff'), // celeste
-                'title'     => 'Recuperación de contraseña',
-                'intro'     => 'Hola ' . $user['apellidos_nombres'] . ', recibimos una solicitud para restablecer tu contraseña.',
-                'body_html' => 'Haz clic en el botón para crear una nueva contraseña.',
-                'cta_text'  => 'Restablecer contraseña',
-                'cta_url'   => $resetUrl,
-                'note'      => 'Si no solicitaste este cambio, ignora este mensaje. Tu cuenta se mantendrá segura.',
-                'address'   => $datosIes['direccion'],
-                'preheader' => 'Crea una nueva contraseña para tu cuenta SIGI',
-            ]);
-            $alt = "Recuperación de contraseña\n\n" .
-                "Abre este enlace para restablecerla: {$resetUrl}\n\n" .
-                "Si no solicitaste este cambio, ignora este mensaje.";
-
-            $mail = new Mailer();
-            $res = $mail->send($user['correo'], $user['apellidos_nombres'], 'Restablecer contraseña', $html, $alt);
-
-            $_SESSION['flash_success'] = 'se envió un correo con instrucciones.' . $res['error'];
-            header('Location: ' . BASE_URL . $back);
-            exit;
-        }
+        $_SESSION['flash_error'] = 'Ingresa el correo de tu cuenta para recibir un enlace de recuperación.';
+        header('Location: ' . BASE_URL . '/recuperar');
+        exit;
     }
 
     public function enviarRecuperacion()
     {
-        $email = trim($_POST['email'] ?? '');
-        $dni = trim($_POST['dni'] ?? '');
-        if ($email == '' || $dni == '') {
-            $_SESSION['flash_error'] = 'Ingrese su correo y DNI.';
+        if (!$this->validarPostConCsrf()) {
+            return;
+        }
+
+        $email = strtolower(trim((string) ($_POST['email'] ?? '')));
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $_SESSION['flash_error'] = 'Ingresa un correo electrónico válido.';
             header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
-        $user = $this->objDocente->findByEmailAndDni($email, $dni);
+
+        if (Mailer::configurationError() !== null) {
+            $_SESSION['flash_error'] = 'La recuperación por correo no está configurada. Comunícate con el administrador.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
+        }
+
+        $db = (new \Core\Model())->getDB();
+        try {
+            $statement = $db->prepare(
+                'SELECT id, nombre, apellidos, email
+                 FROM usuarios
+                 WHERE email = :email AND activo = 1
+                 LIMIT 1'
+            );
+            $statement->execute([':email' => $email]);
+            $user = $statement->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $exception) {
+            error_log('Error al buscar usuario para recuperación: ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'No se pudo procesar la solicitud. Inténtalo nuevamente.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
+        }
+
         if (!$user) {
-            // Para no revelar existencia del usuario, damos siempre OK
-            $_SESSION['flash_error'] = 'No se encontró Usuario';
-            header('Location: ' . BASE_URL . '/recuperar');
-            exit;
-        }
-        // token 24 chars (cabe en VARCHAR(30))
-        $token = bin2hex(random_bytes(12));
-        $okTok = $this->objDocente->setResetToken((int)$user['id'], $token);
-        if (!$okTok) { // si no tocó filas, algo va mal
-            $_SESSION['flash_error'] = 'No se pudo generar el token de recuperación.';
+            $_SESSION['flash_success'] = 'Si el correo corresponde a una cuenta activa, recibirás instrucciones para restablecer la contraseña.';
             header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
 
-        $cfg = $this->objDatosSistema->buscar();
-        $datosIes = $this->objDatosIes->buscar();
-        $data = base64_encode($user['id']);
-        $resetUrl = BASE_URL . '/restablecer?data=' . $data . '&token=' . urlencode($token);
-        // Plantilla simple (puedes llevarla a una vista)
-        if ($cfg['logo'] != '') {
-            $ruta_logo = BASE_URL . '/images/' . $cfg['logo'];
-        } else {
-            $ruta_logo = BASE_URL . '/img/logo.jpg.png';
+        $token = (string) (time() + 1800) . bin2hex(random_bytes(10));
+        try {
+            $actualizarToken = $db->prepare(
+                'UPDATE usuarios
+                 SET reset_password = 1, token_password = :token
+                 WHERE id = :id AND activo = 1'
+            );
+            $actualizarToken->execute([
+                ':token' => $token,
+                ':id' => $user['id']
+            ]);
+        } catch (PDOException $exception) {
+            error_log('Error al guardar token de recuperación: ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'No se pudo procesar la solicitud. Inténtalo nuevamente.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
         }
-        $html = $this->objDatosSistema->sigi_email_template([
-            'brand'     => 'SIGI ' . $cfg['nombre_corto'],
-            'logo'      => $ruta_logo,
-            'primary'   => htmlspecialchars($cfg['color_correo'] ?: '#062758ff'), // celeste
-            'title'     => 'Recuperación de contraseña',
-            'intro'     => 'Hola ' . $user['apellidos_nombres'] . ', recibimos una solicitud para restablecer tu contraseña.',
-            'body_html' => 'Haz clic en el botón para crear una nueva contraseña.',
-            'cta_text'  => 'Restablecer contraseña',
-            'cta_url'   => $resetUrl,
-            'note'      => 'Si no solicitaste este cambio, ignora este mensaje. Tu cuenta se mantendrá segura.',
-            'address'   => $datosIes['direccion'],
-            'preheader' => 'Crea una nueva contraseña para tu cuenta SIGI',
-        ]);
+        if ($actualizarToken->rowCount() !== 1) {
+            $_SESSION['flash_error'] = 'No se pudo procesar la solicitud. Inténtalo nuevamente.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
+        }
 
-        $alt = "Recuperación de contraseña\n\n" .
-            "Abre este enlace para restablecerla: {$resetUrl}\n\n" .
-            "Si no solicitaste este cambio, ignora este mensaje.";
+        $data = base64_encode((string) $user['id']);
+        $resetUrl = BASE_URL . '/restablecer?data=' . rawurlencode($data)
+            . '&token=' . rawurlencode($token);
+        $nombre = trim($user['nombre'] . ' ' . $user['apellidos']);
+        $safeName = htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8');
+        $safeUrl = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+        $html = '<p>Hola ' . $safeName . ',</p>'
+            . '<p>Recibimos una solicitud para restablecer la contraseña de tu cuenta SISVENTAS.</p>'
+            . '<p><a href="' . $safeUrl . '">Crear una nueva contraseña</a></p>'
+            . '<p>El enlace vence en 30 minutos. Si no solicitaste este cambio, ignora este correo.</p>';
+        $alt = "Hola {$nombre},\n\n"
+            . "Abre este enlace para restablecer tu contraseña (vence en 30 minutos):\n"
+            . "{$resetUrl}\n\n"
+            . 'Si no solicitaste este cambio, ignora este correo.';
 
-        $res = Mailer::send($user['correo'], $user['apellidos_nombres'], 'Restablecer contraseña', $html, $alt);
+        $result = Mailer::send(
+            $user['email'],
+            $nombre,
+            'Restablecer contraseña de SISVENTAS',
+            $html,
+            $alt
+        );
+        if (!$result['ok']) {
+            try {
+                $limpiarToken = $db->prepare(
+                    "UPDATE usuarios
+                     SET reset_password = 0, token_password = ''
+                     WHERE id = :id AND token_password = :token"
+                );
+                $limpiarToken->execute([
+                    ':id' => $user['id'],
+                    ':token' => $token
+                ]);
+            } catch (PDOException $exception) {
+                error_log('Error al invalidar token de recuperación: ' . $exception->getMessage());
+            }
+            $_SESSION['flash_error'] = 'No se pudo enviar el correo de recuperación. Comunícate con el administrador.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
+        }
 
-        $_SESSION['flash_success'] = 'Si existe una cuenta, se envió un correo con instrucciones.' . $res['error'];
+        $_SESSION['flash_success'] = 'Si el correo corresponde a una cuenta activa, recibirás instrucciones para restablecer la contraseña.';
         header('Location: ' . BASE_URL . '/recuperar');
         exit;
     }
 
     public function restablecer()
     {
-        $datosSistema = $this->objDatosSistema->buscar();
-        $token = trim($_GET['token'] ?? '');
-        $data = trim($_GET['data']) ?? '';
-        $id_user = base64_decode($data);
+        $token = $_GET['token'] ?? null;
+        $data = $_GET['data'] ?? null;
+        $id = is_string($token) && is_string($data)
+            ? $this->obtenerIdDeRecuperacion($data, $token)
+            : null;
 
-        if ($token === '') {
-            $_SESSION['flash_error'] = 'Token inválido.';
+        if ($id === null) {
+            $_SESSION['flash_error'] = 'El enlace de recuperación es inválido o venció.';
             header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
 
-        $user = $this->objDocente->findByResetToken($token, $id_user);
-        if (!$user) {
-            $_SESSION['flash_error'] = 'Token inválido o ya utilizado.';
+        $db = (new \Core\Model())->getDB();
+        try {
+            $statement = $db->prepare(
+                'SELECT id
+                 FROM usuarios
+                 WHERE id = :id AND token_password = :token
+                   AND reset_password = 1 AND activo = 1
+                 LIMIT 1'
+            );
+            $statement->execute([':id' => $id, ':token' => $token]);
+            $tokenValido = (bool) $statement->fetchColumn();
+        } catch (PDOException $exception) {
+            error_log('Error al validar token de recuperación: ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'No se pudo validar el enlace. Inténtalo nuevamente.';
+            header('Location: ' . BASE_URL . '/recuperar');
+            exit;
+        }
+        if (!$tokenValido) {
+            $_SESSION['flash_error'] = 'El enlace de recuperación es inválido o ya fue utilizado.';
             header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
 
         $this->view('auth/restablecer', [
-            'datosSistema' => $datosSistema,
             'token' => $token,
             'data' => $data,
-            'usuario' => $user,
-            'pageTitle' => 'Nueva contraseña'
+            'pageTitle' => 'Nueva contraseña',
+            'csrfToken' => \Core\Auth::csrfToken()
         ]);
     }
 
     public function guardarNuevaPassword()
     {
-        $token = trim($_POST['token'] ?? '');
-        $data = trim($_POST['data']) ?? '';
-        $id_user = base64_decode($data);
-        $pass1 = trim($_POST['password'] ?? '');
-        $pass2 = trim($_POST['password_confirm'] ?? '');
-
-        if ($token == '' || $data == '' || $pass1 == '' || $pass2 == '' || $pass1 !== $pass2) {
-            $_SESSION['flash_error'] = 'Revise la contraseña y la confirmación.';
-            header('Location: ' . BASE_URL . '/restablecer?data=' . $data . '&token=' . urlencode($token));
-            exit;
+        if (!$this->validarPostConCsrf()) {
+            return;
         }
-        $user = $this->objDocente->findByResetToken($token, $id_user);
-        if (!$user) {
-            $_SESSION['flash_error'] = 'Token inválido o ya utilizado.';
+
+        $token = $_POST['token'] ?? null;
+        $data = $_POST['data'] ?? null;
+        $password = $_POST['password'] ?? null;
+        $confirmation = $_POST['password_confirm'] ?? null;
+        $id = is_string($token) && is_string($data)
+            ? $this->obtenerIdDeRecuperacion($data, $token)
+            : null;
+
+        if ($id === null) {
+            $_SESSION['flash_error'] = 'El enlace de recuperación es inválido o venció.';
             header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
 
-        // Seguridad mínima de clave (ajusta a tu política)
-        if (strlen($pass1) < 8) {
-            $_SESSION['flash_error'] = 'La contraseña debe tener al menos 8 caracteres.';
-            header('Location: ' . BASE_URL . '/restablecer?data=' . $data . '&token=' . urlencode($token));
-            exit;
+        if (!is_string($password) || !is_string($confirmation)
+            || $password === '' || $password !== $confirmation
+        ) {
+            $this->redirigirRestablecer($data, $token, 'Verifica que ambas contraseñas coincidan.');
         }
-        // Opcional: Validar complejidad para evitar rechazo de Moodle
-        if (!preg_match('/[A-Z]/', $pass1) || !preg_match('/[0-9]/', $pass1) || !preg_match('/[\W]/', $pass1)) {
-            $_SESSION['flash_error'] = 'La contraseña debe tener una Mayúscula, un Número y un Símbolo.';
-            header('Location: ' . BASE_URL . '/restablecer?data=' . $data . '&token=' . urlencode($token));
+        if (strlen($password) < 8) {
+            $this->redirigirRestablecer($data, $token, 'La contraseña debe tener al menos 8 caracteres.');
+        }
+        if (!preg_match('/[A-Z]/', $password)
+            || !preg_match('/[0-9]/', $password)
+            || !preg_match('/[\W]/', $password)
+        ) {
+            $this->redirigirRestablecer($data, $token, 'La contraseña debe incluir una mayúscula, un número y un símbolo.');
+        }
+
+        $db = (new \Core\Model())->getDB();
+        try {
+            $db->beginTransaction();
+            $statement = $db->prepare(
+                "UPDATE usuarios
+                 SET password_hash = :password_hash,
+                     reset_password = 0,
+                     token_password = ''
+                 WHERE id = :id AND token_password = :token
+                   AND reset_password = 1 AND activo = 1"
+            );
+            $statement->execute([
+                ':password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                ':id' => $id,
+                ':token' => $token
+            ]);
+            if ($statement->rowCount() !== 1) {
+                $db->rollBack();
+                $_SESSION['flash_error'] = 'El enlace de recuperación es inválido o ya fue utilizado.';
+                header('Location: ' . BASE_URL . '/recuperar');
+                exit;
+            }
+
+            $cerrarSesiones = $db->prepare(
+                'UPDATE sesiones SET activa = 0 WHERE usuario_id = :id AND activa = 1'
+            );
+            $cerrarSesiones->execute([':id' => $id]);
+            $db->commit();
+        } catch (PDOException $exception) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log('Error al guardar contraseña recuperada: ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'No se pudo actualizar la contraseña. Inténtalo nuevamente.';
+            header('Location: ' . BASE_URL . '/recuperar');
             exit;
         }
 
-        $hash = password_hash($pass1, PASSWORD_BCRYPT);
-        $this->objDocente->updatePassword((int)$user['id'], $hash);
-        // Lógica de separación de nombres (Igual que en DocentesController)
-        $parts = explode('_', $user['apellidos_nombres']);
-        if (count($parts) >= 3) {
-            $lastname = $parts[0] . ' ' . $parts[1]; // Apellido Paterno + Materno
-            $firstname = $parts[2]; // Nombres restantes
-        } else {
-            $lastname = $parts[0];
-            $firstname = isset($parts[1]) ? $parts[1] : '-';
-        }
-        $programa_est = $this->objPrograma->find($user['id']);
-        $nombre_programa = $programa_est['nombre'];
-
-        $_SESSION['flash_success'] .= ' Contraseña actualizada. Ahora puedes iniciar sesión.';
+        $_SESSION['flash_success'] = 'Contraseña actualizada. Ahora puedes iniciar sesión.';
         header('Location: ' . BASE_URL . '/login');
+        exit;
+    }
+
+    private function validarPostConCsrf(): bool
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            echo 'Método no permitido.';
+            return false;
+        }
+
+        $token = $_POST['csrf_token'] ?? null;
+        if (!is_string($token) || !\Core\Auth::validarCsrfToken($token)) {
+            http_response_code(403);
+            echo 'La solicitud expiró. Recarga la página e inténtalo nuevamente.';
+            return false;
+        }
+        return true;
+    }
+
+    private function obtenerIdDeRecuperacion(string $data, string $token): ?int
+    {
+        if (!preg_match('/^([0-9]{10})[a-f0-9]{20}$/', $token, $coincidencias)
+            || (int) $coincidencias[1] <= time()
+        ) {
+            return null;
+        }
+
+        $idDecodificado = base64_decode($data, true);
+        if ($idDecodificado === false) {
+            return null;
+        }
+        $id = filter_var($idDecodificado, FILTER_VALIDATE_INT);
+        return $id !== false && $id > 0 ? $id : null;
+    }
+
+    private function redirigirRestablecer(string $data, string $token, string $mensaje): void
+    {
+        $_SESSION['flash_error'] = $mensaje;
+        header(
+            'Location: ' . BASE_URL . '/restablecer?data='
+            . rawurlencode($data) . '&token=' . rawurlencode($token)
+        );
         exit;
     }
 }

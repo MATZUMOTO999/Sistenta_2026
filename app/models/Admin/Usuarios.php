@@ -14,7 +14,7 @@ class Usuarios extends Model
                        u.fecha_registro, u.activo, r.nombre AS rol
                 FROM {$this->table} AS u
                 JOIN roles AS r ON r.id = u.rol_id
-                ORDER BY u.apellidos, u.nombre";
+                ORDER BY u.fecha_registro ASC";
         $stmt = self::$db->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

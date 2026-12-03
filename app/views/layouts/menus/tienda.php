@@ -1,9 +1,24 @@
 <nav class="navbar navbar-light navbar-expand-lg topnav-menu">
     <div class="collapse navbar-collapse" id="topnav-menu-content">
         <ul class="navbar-nav">
+            <?php
+            $cantidadCarrito = 0;
+            $itemsCarrito = $_SESSION['carrito'] ?? [];
+            foreach (is_array($itemsCarrito) ? $itemsCarrito : [] as $cantidad) {
+                if (is_numeric($cantidad) && (int) $cantidad > 0) {
+                    $cantidadCarrito += (int) $cantidad;
+                }
+            }
+            ?>
             <li class="nav-item">
                 <a class="nav-link" href="<?= BASE_URL ?>/tienda/categorias">
                     <i class="mdi mdi-view-dashboard"></i> Categorías
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="<?= BASE_URL ?>/tienda/carrito">
+                    <i class="mdi mdi-cart"></i> Carrito
+                    <span class="badge badge-primary"><?= $cantidadCarrito ?></span>
                 </a>
             </li>
             <li class="nav-item">

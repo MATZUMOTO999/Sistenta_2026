@@ -2,132 +2,116 @@
 <html lang="es">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login - SIGI</title>
-  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-  <?php
-  if ($datosSistema['favicon'] != '') {
-    $ruta_favicon = BASE_URL . '/images/' . $datosSistema['favicon'];
-  } else {
-    $ruta_favicon = BASE_URL . '/img/favicon.ico';
-  }
-  ?>
-  <link rel="icon" type="image/x-icon" href="<?= $ruta_favicon ?>">
-  <style>
-    body {
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= htmlspecialchars($pageTitle ?? 'Nueva contraseña', ENT_QUOTES, 'UTF-8') ?> - SISVENTAS</title>
+    <link rel="icon" type="image/x-icon" href="<?= BASE_URL ?>/img/favicon.ico">
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <style>
+        body {
+            background: #f3f5f8;
+            min-height: 100vh;
+        }
 
-      min-height: 100vh;
-    }
+        .recovery-container {
+            min-height: 100vh;
+        }
 
-    .login-container {
-      min-height: 100vh;
-    }
+        .recovery-card {
+            border: 0;
+            border-radius: 12px;
+            box-shadow: 0 0 18px rgba(0, 0, 0, .12);
+        }
 
-    .card {
-      border-radius: 12px;
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
-    }
-
-    .logo {
-      width: 200px;
-      margin-bottom: 10px;
-    }
-  </style>
+        .logo {
+            display: block;
+            height: auto;
+            margin: 0 auto 12px;
+            max-width: 100%;
+            width: 240px;
+        }
+    </style>
 </head>
-<?php
-//echo password_hash('',PASSWORD_DEFAULT);
 
-?>
+<body>
+    <main class="container d-flex align-items-center justify-content-center recovery-container">
+        <div class="col-md-7 col-lg-5">
+            <section class="card recovery-card p-4">
+                <div class="text-center">
+                    <img src="<?= BASE_URL ?>/img/logo.jpg.png" alt="Logo SISVENTAS" class="logo">
+                    <h1 class="h4 mb-2">Crear nueva contraseña</h1>
+                    <p class="text-muted mb-4">La contraseña debe tener al menos 8 caracteres, una mayúscula, un número y un símbolo.</p>
+                </div>
 
-<body style="background-color: <?= $datosSistema['color_correo'] ?>;">
-  <div class="container d-flex align-items-center justify-content-center login-container">
-    <div class="col-md-6 col-lg-6">
-      <div class="card p-4">
-        <div class="text-center">
-          <?php
-          if ($datosSistema['logo'] != '') {
-            $ruta_logo = BASE_URL . '/images/' . $datosSistema['logo'];
-          } else {
-            $ruta_logo = BASE_URL . '/img/logo.jpg.png';
-          }
-          ?>
-          <img src="<?= $ruta_logo ?>" alt="Logo SIGI" class="logo">
-          <h4 class="mb-2">SIGI</h4>
-          <p class="text-muted mb-4">Sistema Integrado de Gestión Institucional</p>
+                <?php if (!empty($_SESSION['flash_error'])): ?>
+                    <div class="alert alert-danger" role="alert">
+                        <?= htmlspecialchars((string) $_SESSION['flash_error'], ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                    <?php unset($_SESSION['flash_error']); ?>
+                <?php endif; ?>
+
+                <form action="<?= BASE_URL ?>/guardarNuevaPassword" method="post">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="data" value="<?= htmlspecialchars($data, ENT_QUOTES, 'UTF-8') ?>">
+
+                    <div class="form-group">
+                        <label for="password">Nueva contraseña</label>
+                        <div class="input-group">
+                            <input
+                                type="password"
+                                name="password"
+                                id="password"
+                                class="form-control"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required>
+                            <div class="input-group-append">
+                                <button class="btn btn-outline-secondary" type="button" data-toggle-password="password" aria-label="Mostrar contraseña">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password_confirm">Confirmar contraseña</label>
+                        <div class="input-group">
+                            <input
+                                type="password"
+                                name="password_confirm"
+                                id="password_confirm"
+                                class="form-control"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required>
+                            <div class="input-group-append">
+                                <button class="btn btn-outline-secondary" type="button" data-toggle-password="password_confirm" aria-label="Mostrar confirmación de contraseña">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">Guardar contraseña</button>
+                </form>
+            </section>
         </div>
-        <?php if (!empty($_SESSION['flash_success'])): ?>
-          <div class="alert alert-success alert-dismissible">
-            <?= $_SESSION['flash_success'] ?>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-              <span aria-hidden="true">&times;</span>
-            </button>
-          </div>
-          <?php unset($_SESSION['flash_success']); ?>
-        <?php endif; ?>
+    </main>
 
-        <?php if (!empty($_SESSION['flash_error'])): ?>
-          <div class="alert alert-danger alert-dismissible">
-            <?= $_SESSION['flash_error'] ?>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-              <span aria-hidden="true">&times;</span>
-            </button>
-          </div>
-          <?php unset($_SESSION['flash_error']); ?>
-        <?php endif; ?>
-        <form action="<?= BASE_URL ?>/guardarNuevaPassword" method="post">
-          <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
-          <input type="hidden" name="data" value="<?= htmlspecialchars($data) ?>">
-          <div class="form-group">
-            <label for="password">Contraseña</label>
-            <div class="input-group">
-              <input type="password" name="password" id="password" class="form-control" placeholder="Ingrese su nueva Contraseña" required>
-              <div class="input-group-append">
-                <span class="input-group-text" id="togglePassword" style="cursor: pointer;">
-                  <i class="fas fa-eye"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="password_confirm">Confirmar contraseña</label>
-            <div class="input-group">
-              <input type="password" name="password_confirm" id="password_confirm" class="form-control" placeholder="Repita su contraseña" required>
-              <div class="input-group-append">
-                <span class="input-group-text" id="togglePasswordConfirm" style="cursor: pointer;">
-                  <i class="fas fa-eye"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Guardar</button>
-        </form>
-      </div>
-    </div>
-  </div>
-  <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      // Function to setup toggle for a specific input and button
-      function setupToggle(buttonId, inputId) {
-        const button = document.querySelector('#' + buttonId);
-        const input = document.querySelector('#' + inputId);
-        const icon = button.querySelector('i');
-
-        button.addEventListener('click', function() {
-          const type = input.getAttribute('type') === 'password' ? 'text' : 'password';
-          input.setAttribute('type', type);
-          icon.classList.toggle('fa-eye');
-          icon.classList.toggle('fa-eye-slash');
+    <script>
+        document.querySelectorAll('[data-toggle-password]').forEach(function(button) {
+            button.addEventListener('click', function() {
+                const input = document.getElementById(this.dataset.togglePassword);
+                const icon = this.querySelector('i');
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                icon.classList.toggle('fa-eye', !show);
+                icon.classList.toggle('fa-eye-slash', show);
+            });
         });
-      }
-
-      setupToggle('togglePassword', 'password');
-      setupToggle('togglePasswordConfirm', 'password_confirm');
-    });
-  </script>
+    </script>
 </body>
 
 </html>
