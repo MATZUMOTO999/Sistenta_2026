@@ -30,6 +30,19 @@ class Usuarios extends Model
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    public function verPerfil(int $id)
+    {
+        $sql = "SELECT u.id, u.nombre, u.apellidos, u.email, u.telefono,
+                       u.fecha_registro, r.nombre AS rol
+                FROM {$this->table} AS u
+                JOIN roles AS r ON r.id = u.rol_id
+                WHERE u.id = :id
+                LIMIT 1";
+        $stmt = self::$db->prepare($sql);
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
     public function rolesDisponibles()
     {
         $stmt = self::$db->prepare("SELECT id, nombre FROM roles ORDER BY nombre");

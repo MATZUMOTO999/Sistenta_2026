@@ -113,7 +113,7 @@ endif;
                 <img class="rounded-circle header-profile-user"
                   src="<?= BASE_URL ?>/img/user.png"
                   alt="Header Avatar">
-                <span class="d-none d-sm-inline-block ml-1"><?= $_SESSION['sigi_user_name'] ?? 'Usuario' ?></span>
+                <span class="d-none d-sm-inline-block ml-1"><?= htmlspecialchars((string) ($_SESSION['user_name'] ?? 'Usuario'), ENT_QUOTES, 'UTF-8') ?></span>
                 <i class="mdi mdi-chevron-down d-none d-sm-inline-block"></i>
               </button>
               <div class="dropdown-menu dropdown-menu-right">
