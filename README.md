@@ -3,7 +3,7 @@
 Sistema de Gestión Institucional con arquitectura MVC en PHP.
 
 ## Requisitos
-- PHP 7.4+
+- PHP 8.2+
 - Composer
 - Apache (para URLs amigables)
 
