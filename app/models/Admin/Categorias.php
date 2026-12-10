@@ -24,6 +24,22 @@ class Categorias extends Model{
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    public function buscarParaTienda(): array
+    {
+        $sql = "SELECT c.id, c.nombre, c.descripcion, COUNT(p.id) AS productos_disponibles
+                FROM {$this->table} AS c
+                LEFT JOIN productos AS p
+                    ON p.categoria_id = c.id
+                   AND p.activo = 1
+                   AND p.stock_actual > 0
+                WHERE c.activo = 1
+                GROUP BY c.id, c.nombre, c.descripcion
+                ORDER BY c.nombre ASC";
+        $stmt = self::$db->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function actualizar(array $data)
     {
         $sql = "UPDATE {$this->table}

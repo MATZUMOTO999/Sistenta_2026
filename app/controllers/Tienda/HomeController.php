@@ -25,4 +25,5 @@ class HomeController extends Controller
             'csrfToken' => \Core\Auth::csrfToken()
         ]);
     }
+
 }

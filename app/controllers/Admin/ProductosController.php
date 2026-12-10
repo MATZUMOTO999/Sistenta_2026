@@ -41,7 +41,9 @@ class ProductosController extends Controller
             'nombre' => (string) ($_POST['nombre'] ?? ''),
             'descripcion' => (string) ($_POST['descripcion'] ?? ''),
             'precio_venta' => (string) ($_POST['precio_venta'] ?? ''),
-            'stock_actual' => (string) ($_POST['stock_actual'] ?? '')
+            'precio_oferta' => trim((string) ($_POST['precio_oferta'] ?? '')),
+            'stock_actual' => (string) ($_POST['stock_actual'] ?? ''),
+            'imagen_principal' => trim((string) ($_POST['imagen_principal'] ?? ''))
         ];
 
         $categoriaValida = filter_var($data['categoria_id'], FILTER_VALIDATE_INT);
@@ -50,6 +52,10 @@ class ProductosController extends Controller
         $precioValido = is_numeric($data['precio_venta'])
             ? (float) $data['precio_venta'] >= 0
             : false;
+        $precioOfertaValido = $data['precio_oferta'] === ''
+            || (is_numeric($data['precio_oferta'])
+                && (float) $data['precio_oferta'] >= 0
+                && (float) $data['precio_oferta'] < (float) $data['precio_venta']);
         $datosValidos = !in_array(false, [
             $categoriaValida !== false,
             $categoriaValida > 0,
@@ -57,8 +63,10 @@ class ProductosController extends Controller
             trim($data['nombre']) !== '',
             trim($data['descripcion']) !== '',
             $precioValido,
+            $precioOfertaValido,
             $stockValido !== false,
-            $stockValido >= 0
+            $stockValido >= 0,
+            $this->imagenValida($data['imagen_principal'])
         ], true);
 
         if ($datosValidos) {
@@ -110,7 +118,8 @@ class ProductosController extends Controller
             'module' => 'admin',
             'pageTitle' => 'Nuevo Producto',
             'categorias' => $this->categoriasModel->Categorias_select(),
-            'formData' => $formData
+            'formData' => $formData,
+            'imagenesDisponibles' => $this->imagenesDisponibles()
         ]);
     }
     // producto editar
@@ -131,7 +140,8 @@ class ProductosController extends Controller
             'module'    => 'admin',
             'pageTitle' => 'Editar Producto',
             'categorias' => $categorias,
-            'producto' => $producto
+            'producto' => $producto,
+            'imagenesDisponibles' => $this->imagenesDisponibles()
         ]);
         exit;
     }
@@ -147,7 +157,9 @@ class ProductosController extends Controller
             'nombre' => (string) ($_POST['nombre'] ?? ''),
             'descripcion' => (string) ($_POST['descripcion'] ?? ''),
             'precio_venta' => (string) ($_POST['precio_venta'] ?? ''),
+            'precio_oferta' => trim((string) ($_POST['precio_oferta'] ?? '')),
             'stock_actual' => (string) ($_POST['stock_actual'] ?? ''),
+            'imagen_principal' => trim((string) ($_POST['imagen_principal'] ?? '')),
             'activo' => (string) ($_POST['activo'] ?? '')
         ];
 
@@ -158,6 +170,10 @@ class ProductosController extends Controller
         $precioValido = is_numeric($producto['precio_venta'])
             ? (float) $producto['precio_venta'] >= 0
             : false;
+        $precioOfertaValido = $producto['precio_oferta'] === ''
+            || (is_numeric($producto['precio_oferta'])
+                && (float) $producto['precio_oferta'] >= 0
+                && (float) $producto['precio_oferta'] < (float) $producto['precio_venta']);
         $datosValidos = !in_array(false, [
             $idValido !== false,
             $idValido > 0,
@@ -167,8 +183,10 @@ class ProductosController extends Controller
             trim($producto['nombre']) !== '',
             trim($producto['descripcion']) !== '',
             $precioValido,
+            $precioOfertaValido,
             $stockValido !== false,
             $stockValido >= 0,
+            $this->imagenValida($producto['imagen_principal']),
             in_array($producto['activo'], ['0', '1'], true)
         ], true);
 
@@ -207,10 +225,36 @@ class ProductosController extends Controller
             'module' => 'admin',
             'pageTitle' => 'Editar Producto',
             'categorias' => $this->categoriasModel->Categorias_select(),
-            'producto' => $producto
+            'producto' => $producto,
+            'imagenesDisponibles' => $this->imagenesDisponibles()
         ]);
         
     }
+
+    private function imagenesDisponibles(): array
+    {
+        $directorio = dirname(__DIR__, 3)
+            . DIRECTORY_SEPARATOR . 'public'
+            . DIRECTORY_SEPARATOR . 'img'
+            . DIRECTORY_SEPARATOR . 'img.producto';
+        $archivos = glob($directorio . DIRECTORY_SEPARATOR . '*.webp') ?: [];
+        $imagenes = array_map('basename', $archivos);
+
+        return array_values(array_filter(
+            $imagenes,
+            static fn(string $archivo): bool => !in_array(
+                strtolower($archivo),
+                ['inicio.webp', 'inicio44.webp'],
+                true
+            )
+        ));
+    }
+
+    private function imagenValida(string $archivo): bool
+    {
+        return $archivo === '' || in_array($archivo, $this->imagenesDisponibles(), true);
+    }
+
     public function eliminar($id){
         $detalle_ventas = $this->ventasModel->ver_detalle_ventas_Id_producto($id);
         if($detalle_ventas){

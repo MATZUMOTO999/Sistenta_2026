@@ -171,7 +171,9 @@ class LoginController extends Controller
         }
 
         $data = base64_encode((string) $user['id']);
-        $resetUrl = BASE_URL . '/restablecer?data=' . rawurlencode($data)
+        $resetBaseUrl = trim((string) getenv('SISVENTAS_BASE_URL'));
+        $resetBaseUrl = rtrim($resetBaseUrl !== '' ? $resetBaseUrl : BASE_URL, '/');
+        $resetUrl = $resetBaseUrl . '/restablecer?data=' . rawurlencode($data)
             . '&token=' . rawurlencode($token);
         $nombre = trim($user['nombre'] . ' ' . $user['apellidos']);
         $safeName = htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8');

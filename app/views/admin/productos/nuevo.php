@@ -1,5 +1,6 @@
 <?php require __DIR__ . '/../../layouts/header.php'; ?>
 <?php $categoriaSeleccionada = (string) ($formData['categoria_id'] ?? ''); ?>
+<?php $imagenSeleccionada = (string) ($formData['imagen_principal'] ?? ''); ?>
 <?php
 $categoriaDisponible = false;
 foreach ($categorias ?? [] as $categoria) {
@@ -43,8 +44,24 @@ foreach ($categorias ?? [] as $categoria) {
                     <input type="number" class="form-control" name="precio_venta" required id="precio_venta" min="0" step="0.01" value="<?= htmlspecialchars((string) ($formData['precio_venta'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="col-md-4 form-group">
+                    <label for="precio_oferta">Precio de oferta (opcional)</label>
+                    <input type="number" class="form-control" name="precio_oferta" id="precio_oferta" min="0" step="0.01" value="<?= htmlspecialchars((string) ($formData['precio_oferta'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                    <small class="form-text text-muted">Debe ser menor que el precio normal. Déjalo vacío para no ofrecerlo.</small>
+                </div>
+                <div class="col-md-4 form-group">
                     <label for="stock_actual">Stock</label>
                     <input type="number" class="form-control" name="stock_actual" required id="stock_actual" min="0" value="<?= htmlspecialchars((string) ($formData['stock_actual'] ?? '1'), ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="col-md-4 form-group">
+                    <label for="imagen_principal">Imagen del producto</label>
+                    <select class="form-control" name="imagen_principal" id="imagen_principal">
+                        <option value="">Sin imagen</option>
+                        <?php foreach ($imagenesDisponibles ?? [] as $imagen): ?>
+                            <option value="<?= htmlspecialchars($imagen, ENT_QUOTES, 'UTF-8') ?>" <?= $imagen === $imagenSeleccionada ? 'selected' : '' ?>>
+                                <?= htmlspecialchars(pathinfo($imagen, PATHINFO_FILENAME), ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary">Registrar</button>

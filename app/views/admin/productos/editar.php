@@ -8,6 +8,7 @@ foreach ($categorias as $categoria) {
         break;
     }
 }
+$imagenSeleccionada = basename((string) ($producto['imagen_principal'] ?? ''));
 ?>
 <div class="card p-3">
     <h3>Editar Producto</h3>
@@ -42,6 +43,11 @@ foreach ($categorias as $categoria) {
                 <label for="precio_venta">Precio :</label>
                 <input type="number" class="form-control" name="precio_venta" id="precio_venta" min="0" step="0.01" value="<?= htmlspecialchars((string) ($producto['precio_venta'] ?? '')) ?>" required>
             </div>
+            <div class="col-md-3 form-group">
+                <label for="precio_oferta">Precio de oferta (opcional) :</label>
+                <input type="number" class="form-control" name="precio_oferta" id="precio_oferta" min="0" step="0.01" value="<?= htmlspecialchars((string) ($producto['precio_oferta'] ?? '')) ?>">
+                <small class="form-text text-muted">Debe ser menor que el precio normal. Déjalo vacío para quitar la oferta.</small>
+            </div>
             <div class="col-md-2 form-group">
                 <label for="stock_actual">Stock :</label>
                 <input type="number" class="form-control" name="stock_actual" id="stock_actual" min="0" value="<?= htmlspecialchars((string) ($producto['stock_actual'] ?? '')) ?>" required>
@@ -51,6 +57,17 @@ foreach ($categorias as $categoria) {
                 <select name="activo" id="activo" class="form-control">
                     <option value="1" <?= (string) ($producto['activo'] ?? '') === '1' ? 'selected' : '' ?>>Activo</option>
                     <option value="0" <?= (string) ($producto['activo'] ?? '') === '0' ? 'selected' : '' ?>>Inactivo</option>
+                </select>
+            </div>
+            <div class="col-md-4 form-group">
+                <label for="imagen_principal">Imagen del producto</label>
+                <select class="form-control" name="imagen_principal" id="imagen_principal">
+                    <option value="">Sin imagen</option>
+                    <?php foreach ($imagenesDisponibles ?? [] as $imagen): ?>
+                        <option value="<?= htmlspecialchars($imagen, ENT_QUOTES, 'UTF-8') ?>" <?= $imagen === $imagenSeleccionada ? 'selected' : '' ?>>
+                            <?= htmlspecialchars(pathinfo($imagen, PATHINFO_FILENAME), ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
                 </select>
             </div>
         </div>

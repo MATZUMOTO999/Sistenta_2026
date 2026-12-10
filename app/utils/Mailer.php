@@ -3,32 +3,25 @@
 // app/utils/Mailer.php
 namespace App\Utils;
 
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
 class Mailer
 {
+    private const API_URL = 'https://api.brevo.com/v3/smtp/email';
+
     public static function configurationError(): ?string
     {
-        $host = trim((string) getenv('SISVENTAS_SMTP_HOST'));
-        $username = trim((string) getenv('SISVENTAS_SMTP_USERNAME'));
-        $password = (string) getenv('SISVENTAS_SMTP_PASSWORD');
-        $from = trim((string) (getenv('SISVENTAS_SMTP_FROM') ?: $username));
+        $apiKey = trim((string) getenv('SISVENTAS_BREVO_API_KEY'));
+        $from = trim((string) getenv('SISVENTAS_MAIL_FROM'));
+        $baseUrl = trim((string) getenv('SISVENTAS_BASE_URL'));
 
-        if ($host === '' || $username === '' || $password === ''
-            || filter_var($from, FILTER_VALIDATE_EMAIL) === false
+        if ($apiKey === '' || filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
+            return 'Configura SISVENTAS_BREVO_API_KEY y SISVENTAS_MAIL_FROM con un remitente verificado en Brevo.';
+        }
+
+        if ($baseUrl !== ''
+            && (filter_var($baseUrl, FILTER_VALIDATE_URL) === false
+                || !in_array(strtolower((string) parse_url($baseUrl, PHP_URL_SCHEME)), ['http', 'https'], true))
         ) {
-            return 'Configura SISVENTAS_SMTP_HOST, SISVENTAS_SMTP_USERNAME, SISVENTAS_SMTP_PASSWORD y SISVENTAS_SMTP_FROM.';
-        }
-
-        $encryption = strtolower(trim((string) (getenv('SISVENTAS_SMTP_ENCRYPTION') ?: 'tls')));
-        if (!in_array($encryption, ['tls', 'ssl'], true)) {
-            return 'SISVENTAS_SMTP_ENCRYPTION debe ser tls o ssl.';
-        }
-
-        $port = getenv('SISVENTAS_SMTP_PORT');
-        if ($port !== false && (!ctype_digit((string) $port) || (int) $port < 1 || (int) $port > 65535)) {
-            return 'SISVENTAS_SMTP_PORT no es válido.';
+            return 'SISVENTAS_BASE_URL debe ser una dirección HTTP o HTTPS válida.';
         }
 
         return null;
@@ -41,40 +34,73 @@ class Mailer
             return ['ok' => false, 'error' => $configurationError];
         }
 
-        $host = trim((string) getenv('SISVENTAS_SMTP_HOST'));
-        $username = trim((string) getenv('SISVENTAS_SMTP_USERNAME'));
-        $password = (string) getenv('SISVENTAS_SMTP_PASSWORD');
-        $from = trim((string) (getenv('SISVENTAS_SMTP_FROM') ?: $username));
-        $fromName = trim((string) (getenv('SISVENTAS_SMTP_FROM_NAME') ?: 'SISVENTAS'));
-        $port = (int) (getenv('SISVENTAS_SMTP_PORT') ?: 587);
-        $encryption = strtolower(trim((string) (getenv('SISVENTAS_SMTP_ENCRYPTION') ?: 'tls')));
+        $apiKey = trim((string) getenv('SISVENTAS_BREVO_API_KEY'));
+        $from = trim((string) getenv('SISVENTAS_MAIL_FROM'));
+        $fromName = trim((string) (getenv('SISVENTAS_MAIL_FROM_NAME') ?: 'SISVENTAS'));
+        $payload = json_encode([
+            'sender' => [
+                'name' => $fromName,
+                'email' => $from
+            ],
+            'to' => [[
+                'name' => $toName,
+                'email' => $toEmail
+            ]],
+            'subject' => $subject,
+            'htmlContent' => $html,
+            'textContent' => $alt !== '' ? $alt : strip_tags($html)
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $mail = new PHPMailer(true);
-        try {
-            $mail->isSMTP();
-            $mail->Host       = $host;
-            $mail->SMTPAuth   = true;
-            $mail->Username   = $username;
-            $mail->Password   = $password;
-            $mail->Port       = $port;
-            $mail->SMTPSecure = $encryption === 'tls'
-                ? PHPMailer::ENCRYPTION_STARTTLS
-                : PHPMailer::ENCRYPTION_SMTPS;
-            $mail->CharSet = 'UTF-8';
-            $mail->setFrom($from, $fromName);
-            $mail->Sender   = $from;
-            $mail->addAddress($toEmail, $toName);
-            $mail->Subject = $subject;
-            $mail->isHTML(true);
-            $mail->Body    = $html;
-            $mail->AltBody = $alt ?: strip_tags($html);
-
-            $ok = $mail->send();
-            $mid = $mail->getLastMessageID(); // puede ser null si falla antes
-            return ['ok' => $ok, 'error' => $ok ? null : $mail->ErrorInfo, 'mid' => $mid];
-        } catch (Exception $e) {
-            error_log('Error al enviar correo SISVENTAS: ' . ($mail->ErrorInfo ?: $e->getMessage()));
-            return ['ok' => false, 'error' => $mail->ErrorInfo ?: $e->getMessage()];
+        if ($payload === false) {
+            error_log('No se pudo preparar el correo de recuperación para Brevo.');
+            return ['ok' => false, 'error' => 'No se pudo preparar el correo.'];
         }
+
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => implode("\r\n", [
+                    'Accept: application/json',
+                    'Content-Type: application/json',
+                    'api-key: ' . $apiKey
+                ]),
+                'content' => $payload,
+                'timeout' => 15,
+                'ignore_errors' => true,
+                'follow_location' => 0,
+                'max_redirects' => 0
+            ],
+            'ssl' => [
+                'verify_peer' => true,
+                'verify_peer_name' => true
+            ]
+        ]);
+
+        $responseBody = @file_get_contents(self::API_URL, false, $context);
+        $statusCode = 0;
+        foreach ($http_response_header ?? [] as $header) {
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $header, $matches)) {
+                $statusCode = (int) $matches[1];
+            }
+        }
+
+        if ($responseBody === false && $statusCode === 0) {
+            error_log('No se pudo conectar con la API de correo Brevo.');
+            return ['ok' => false, 'error' => 'No se pudo conectar con el servicio de correo.'];
+        }
+
+        if ($statusCode < 200 || $statusCode >= 300) {
+            error_log('La API de correo Brevo respondió con HTTP ' . $statusCode . '.');
+            return ['ok' => false, 'error' => 'El servicio de correo rechazó la solicitud.'];
+        }
+
+        $response = json_decode((string) $responseBody, true);
+        return [
+            'ok' => true,
+            'error' => null,
+            'mid' => is_array($response) && isset($response['messageId'])
+                ? (string) $response['messageId']
+                : null
+        ];
     }
 }

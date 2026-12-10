@@ -26,7 +26,12 @@
                                     <?= htmlspecialchars((string) $linea['categoria_nombre'], ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                                 <h5 class="mb-1"><?= htmlspecialchars((string) $linea['nombre'], ENT_QUOTES, 'UTF-8') ?></h5>
-                                <span class="text-muted">S/ <?= number_format((float) $linea['precio_venta'], 2, '.', ',') ?> por unidad</span>
+                                <?php if (!empty($linea['tiene_oferta'])): ?>
+                                    <span class="text-muted"><del>S/ <?= number_format((float) $linea['precio_regular'], 2, '.', ',') ?></del></span>
+                                    <strong class="text-danger ml-1">S/ <?= number_format((float) $linea['precio_venta'], 2, '.', ',') ?> por unidad</strong>
+                                <?php else: ?>
+                                    <span class="text-muted">S/ <?= number_format((float) $linea['precio_venta'], 2, '.', ',') ?> por unidad</span>
+                                <?php endif; ?>
                             </div>
                             <div class="col-md-4 mt-3 mt-md-0">
                                 <!-- La cantidad solo se puede editar si el producto y su stock siguen disponibles. -->

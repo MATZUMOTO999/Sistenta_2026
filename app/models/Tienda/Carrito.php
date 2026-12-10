@@ -9,7 +9,10 @@ class Carrito extends Model
 {
     public function buscarProductoDisponible(int $id): ?array
     {
-        $sql = "SELECT p.id, p.nombre, p.precio_venta, p.stock_actual
+        $sql = "SELECT p.id, p.nombre, p.precio_venta AS precio_regular, p.precio_oferta,
+                       CASE WHEN p.precio_oferta IS NOT NULL AND p.precio_oferta < p.precio_venta
+                            THEN p.precio_oferta ELSE p.precio_venta END AS precio_venta,
+                       p.stock_actual
                 FROM productos AS p
                 INNER JOIN categorias AS c ON c.id = p.categoria_id
                 WHERE p.id = :id
@@ -36,7 +39,12 @@ class Carrito extends Model
         }
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $sql = "SELECT p.id, p.nombre, p.precio_venta, p.stock_actual, p.activo,
+        $sql = "SELECT p.id, p.nombre, p.precio_venta AS precio_regular, p.precio_oferta,
+                       CASE WHEN p.precio_oferta IS NOT NULL AND p.precio_oferta < p.precio_venta
+                            THEN p.precio_oferta ELSE p.precio_venta END AS precio_venta,
+                       CASE WHEN p.precio_oferta IS NOT NULL AND p.precio_oferta < p.precio_venta
+                            THEN 1 ELSE 0 END AS tiene_oferta,
+                       p.stock_actual, p.activo,
                        c.nombre AS categoria_nombre, c.activo AS categoria_activa
                 FROM productos AS p
                 LEFT JOIN categorias AS c ON c.id = p.categoria_id
@@ -58,7 +66,10 @@ class Carrito extends Model
 
         try {
             $buscarProducto = $db->prepare(
-                "SELECT p.id, p.nombre, p.precio_venta, p.stock_actual
+                "SELECT p.id, p.nombre,
+                        CASE WHEN p.precio_oferta IS NOT NULL AND p.precio_oferta < p.precio_venta
+                             THEN p.precio_oferta ELSE p.precio_venta END AS precio_venta,
+                        p.stock_actual
                  FROM productos AS p
                  INNER JOIN categorias AS c ON c.id = p.categoria_id
                  WHERE p.id = :id
